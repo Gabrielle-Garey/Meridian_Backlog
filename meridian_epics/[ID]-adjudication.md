@@ -1,4 +1,4 @@
-# ERXM-903: Claim Adjudication, Eligibility, and Insurance Configuration
+# [ID]: Claim Adjudication, Eligibility, and Insurance Configuration
 
 **Type:** Epic
 **Project:** Project Meridian Automated Workflow

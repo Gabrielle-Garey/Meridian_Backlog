@@ -1,4 +1,4 @@
-# ERXM-908: Inventory Allocation, Replenishment, and Return-to-Stock
+# [ID]: Inventory Allocation, Replenishment, and Return-to-Stock
 
 **Type:** Epic
 **Project:** Project Meridian Automated Workflow

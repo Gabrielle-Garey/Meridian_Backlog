@@ -1,4 +1,4 @@
-# ERXM-904: Prescription Pricing and Price Configuration
+# [ID]: Prescription Pricing and Price Configuration
 
 **Type:** Epic
 **Project:** Project Meridian Automated Workflow

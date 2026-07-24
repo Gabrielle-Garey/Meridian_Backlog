@@ -1,4 +1,4 @@
-# ERXM-907: CPS Integration and Status Synchronization
+# [ID]: CPS Integration and Status Synchronization
 
 **Type:** Epic
 **Project:** Project Meridian Automated Workflow

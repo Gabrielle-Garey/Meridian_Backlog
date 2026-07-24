@@ -1,4 +1,4 @@
-# ERXM-901: Prescription Intake, Validation, and Promise Time
+# [ID]: Prescription Intake, Validation, and Promise Time
 
 **Type:** Epic
 **Project:** Project Meridian Automated Workflow
