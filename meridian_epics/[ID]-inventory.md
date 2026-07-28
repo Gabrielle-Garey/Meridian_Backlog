@@ -1,112 +1,82 @@
-# [ID]: Inventory Allocation, Replenishment, and Return-to-Stock
+# Epic: Inventory Allocation, Replenishment, and Return-to-Stock
 
 **Type:** Epic
 **Project:** Project Meridian Automated Workflow
 **Component:** Inventory
 **Status:** To Do
-**Reporter:** 
-**Created:** 2026-07-24
-**Last Updated:** 2026-07-24
+**Reporter:** -
+**Created:** 2026-07-28
+**Last Updated:** 2026-07-28
 **Jira URL:** -
 
 ---
 
-## Overview
+## Introduction
 
-This Epic establishes the Inventory Domain capability for Project Meridian: allocating and committing inventory for prescriptions and orders, updating on-hand state, generating and placing purchase orders, loading catalog and supplier acknowledgement data, and returning stock after cancellation, undispense, or return-to-stock workflows.
-
-Inventory is reserved when a prescription/order requires it, committed when dispense/fulfillment conditions are met, and returned when upstream cancellation or undispense triggers require it. Replenishment is driven by inventory position and demand signals, with purchase orders placed to suppliers and acknowledgements loaded to update status.
-
-This Epic does **not** maintain product master data or pricing, perform dispensing, or own external wholesaler feeds or supplier fulfillment execution — it references those and tracks request/status.
+Fulfilling prescriptions depends on having the right stock reserved, committed, and replenished — with lot, serial, and expiration tracked where required — and on returning stock accurately when work is cancelled or reversed. The Inventory domain owns allocation, commitment, on-hand updates, purchase-order generation and placement, catalog loading, supplier acknowledgements, and return-to-stock. It consumes upstream signals such as validated prescriptions, verification and dispense status, `Verification.RxUndispensed`, and supplier confirmations, and supports Fulfillment and inventory reporting downstream.
 
 ---
 
-## Background & Context
+## Problem Statement
 
-Inventory is the physical-stock system of record for the fill workflow. Fulfillment depends on committed stock, and cancellation/undispense workflows depend on accurate return-to-stock. Allocation rules must account for local versus offsite dispense, and lot, serial, and expiration must be tracked when required for compliance and recall handling.
-
-Replenishment closes the loop: the domain uses inventory position and demand signals to recommend and place purchase orders, then reconciles supplier acknowledgements. It integrates with external systems (SupplyLogix, Medispan, supplier catalogs) but does not own their data or guarantee supplier acceptance — placement plus acknowledgement is required.
-
----
-
-## Business Objectives
-
-- Reserve and commit accurate inventory for prescriptions and orders.
-- Track lot, serial, and expiration where required for compliance.
-- Return stock correctly on cancellation, undispense, or expiration.
-- Drive replenishment from inventory position and demand signals.
-- Reconcile supplier acknowledgements to keep on-hand state accurate.
-
----
-
-## Functional Scope
-
-### Capabilities In Scope (Commands)
-
-1. **`AllocateInventory`** — Reserve inventory based on product, quantity, fulfillment route, and local/offsite rules.
-2. **`CommitInventory`** — Commit allocated inventory when dispense/fulfillment conditions are met.
-3. **`UpdateInventory`** — Adjust on-hand quantity, allocation status, or state from events or external feeds.
-4. **`PlacePurchaseOrder`** — Send a replenishment order to a supplier or inventory partner.
-5. **`GeneratePurchaseOrder`** — Create a purchase order recommendation from inventory and demand signals.
-6. **`LoadCatalog`** — Import catalog data supporting allocation and replenishment.
-7. **`ReturnInventory`** — Return stock after cancellation, undispense, or return-to-stock workflow.
-8. **`LoadPurchaseOrderAcknowledgement`** — Import supplier acknowledgement and update purchase order status.
-
-### Core Functional Behavior
-
-- On demand for a validated/verified prescription → `AllocateInventory` (emit `Inventory.InventoryAllocated`), applying local vs. offsite rules and tracking lot/serial/expiration when required.
-- When dispense/fulfillment criteria are met → `CommitInventory` (emit `Inventory.InventoryCommitted`).
-- On supplier confirmation or external feed → `UpdateInventory` (emit `Inventory.InventoryUpdated`).
-- On `Verification.RxUndispensed`, order cancellation, or expiration → `ReturnInventory` (emit `Inventory.InventoryReturned`).
-- Replenishment: `GeneratePurchaseOrder` (emit `Inventory.PurchaseOrderGenerated`) → `PlacePurchaseOrder` (emit `Inventory.PurchaseOrderPlaced`) → `LoadPurchaseOrderAcknowledgement` (emit `Inventory.PurchaseOrderAcknowledgementLoaded`).
-- `LoadCatalog` (emit `Inventory.CatalogLoaded`) must keep catalog current before allocation or PO generation.
-
-### Events (Outcomes)
-
-- `Inventory.InventoryAllocated`, `Inventory.InventoryCommitted`, `Inventory.InventoryUpdated`, `Inventory.PurchaseOrderPlaced`, `Inventory.PurchaseOrderGenerated`, `Inventory.CatalogLoaded`, `Inventory.InventoryReturned`, `Inventory.PurchaseOrderAcknowledgementLoaded`.
-
-### Aggregates Owned
-
-- `InventoryAllocation`, `InventoryCommitment`, `Inventory`, `PurchaseOrder`, `PurchaseOrderDraft`, `CatalogItem`, `InventoryReturn`, `PurchaseOrderAcknowledgement`.
-
----
-
-## Technical Considerations
-
-- Inventory consumes Rx-validated, verification-complete, and dispense-workflow signals for allocation/commit, and `Verification.RxUndispensed`, order cancellation, and fulfillment return for return-to-stock.
-- Allocation rules must branch on local versus offsite dispense and must capture lot, serial, and expiration when required.
-- Commit occurs only after required verification/dispense criteria are satisfied — allocation alone does not decrement committed stock.
-- Replenishment integrates with SupplyLogix, Medispan, product/supplier catalogs; the domain references but does not own those feeds.
-- Purchase order lifecycle requires both placement and acknowledgement — supplier acceptance is not guaranteed by placement alone.
-- Catalog data must be current (`LoadCatalog`) before allocation or PO generation.
-- `Inventory.InventoryReturned` is consumed by CPS integration (return-to-stock status) and reporting.
-
----
-
-## Out of Scope
-
-- Product master data and product pricing (referenced only).
-- Performing dispensing (commits stock for the owning fulfillment process).
-- Upstream product catalog and external wholesaler feed ownership.
-- Supplier fulfillment execution (tracks request and status only).
-- Cancelling prescriptions or orders (adjusts inventory state from upstream return triggers).
+Inventory must be reserved and committed in step with the fill workflow, replenished before it runs out, and returned accurately when orders are cancelled or dispenses reversed — all while tracking lot, serial, and expiration where required and reconciling against supplier acknowledgements. Without a domain that owns this, stock is allocated and committed inconsistently, replenishment is reactive rather than driven by inventory position and demand, catalog data may be stale at the moment of allocation, and returns after cancellation or undispense are not reliably reflected in on-hand quantities. Supplier acknowledgements are not consistently reconciled, so purchase-order status and expected receipts drift from reality.
 
 ---
 
 ## Acceptance Criteria
 
-| Scenario | GIVEN | WHEN | THEN |
-|---|---|---|---|
-| Allocate inventory | A prescription/order requires stock | `AllocateInventory` executes | Inventory is reserved and `Inventory.InventoryAllocated` is emitted |
-| Local vs offsite allocation | A dispense route is local or offsite | `AllocateInventory` evaluates rules | Allocation reflects the correct local versus offsite rule |
-| Lot/serial/expiration tracked | A product requires lot, serial, and expiration tracking | `AllocateInventory` executes | Lot, serial, and expiration are captured on the allocation |
-| Commit inventory | Required verification/dispense criteria are satisfied | `CommitInventory` executes | Allocated stock is committed and `Inventory.InventoryCommitted` is emitted |
-| Commit gated by criteria | Verification/dispense criteria are not yet met | `CommitInventory` is attempted | Inventory is not committed |
-| Update on supplier confirmation | A supplier confirmation or external feed arrives | `UpdateInventory` executes | On-hand state is adjusted and `Inventory.InventoryUpdated` is emitted |
-| Update on undispense | `Verification.RxUndispensed` is received | `UpdateInventory` / `ReturnInventory` executes | Inventory state is updated to reflect returned stock |
-| Return to stock | Cancellation, undispense, or expiration requires return | `ReturnInventory` executes | Stock is returned and `Inventory.InventoryReturned` is emitted |
-| Generate purchase order | Inventory position and demand signals indicate replenishment | `GeneratePurchaseOrder` executes | A PO recommendation is created and `Inventory.PurchaseOrderGenerated` is emitted |
-| Place purchase order | Replenishment rules require additional stock | `PlacePurchaseOrder` executes | The order is sent to the supplier and `Inventory.PurchaseOrderPlaced` is emitted |
-| Load acknowledgement | A supplier acknowledgement is received | `LoadPurchaseOrderAcknowledgement` executes | PO status is updated and `Inventory.PurchaseOrderAcknowledgementLoaded` is emitted |
-| Catalog current before allocation | Catalog data is stale | Allocation or PO generation is attempted | `LoadCatalog` must complete and `Inventory.CatalogLoaded` be current first |
-| No prescription/order cancellation | An upstream return trigger is received | Inventory processes the return | The domain adjusts inventory state but does not cancel the prescription or order |
+The Inventory domain will:
+
+- Allocate inventory based on product, quantity, fulfillment route, and local/offsite rules, tracking lot, serial, and expiration where required (`Inventory.InventoryAllocated`)
+- Commit allocated inventory only after required verification or dispense criteria are satisfied (`Inventory.InventoryCommitted`)
+- Update on-hand quantity, allocation status, or inventory state from events and external feeds, including on `Verification.RxUndispensed` and supplier confirmation (`Inventory.InventoryUpdated`)
+- Generate a purchase-order recommendation from inventory position and demand signals (`Inventory.PurchaseOrderGenerated`) and place a replenishment order when rules require additional stock (`Inventory.PurchaseOrderPlaced`)
+- Load catalog data and require it to be current before allocation or purchase-order generation (`Inventory.CatalogLoaded`)
+- Load supplier acknowledgements and update purchase-order status, accepted/rejected quantities, and expected receipts (`Inventory.PurchaseOrderAcknowledgementLoaded`)
+- Return stock when cancellation, undispense, or expiration rules require it (`Inventory.InventoryReturned`)
+- Reference — but never own — product master data, product pricing, external wholesaler feeds, and supplier execution, and adjust inventory state only from upstream triggers rather than cancelling prescriptions or orders itself
+
+---
+
+## Success Criteria
+
+**Objective:** Keep inventory accurate and available in step with the fill workflow, with proactive replenishment and reliable returns.
+
+- Allocation and commitment stay synchronized with verification and dispense state
+- Lot, serial, and expiration are tracked wherever required
+- Replenishment is driven by inventory position and demand, with purchase-order status reconciled against supplier acknowledgements
+- Cancellations, undispenses, and expirations reliably return stock to on-hand
+
+---
+
+## Market Conditions
+
+Accurate inventory management with lot/serial/expiration tracking and demand-driven replenishment is essential across all pharmacy markets and integrates with partners such as SupplyLogix and Medispan. It is a broadly reusable capability for retail, mail order, and specialty customers.
+
+---
+
+## Risks
+
+If not addressed, stock will be allocated and committed inconsistently, replenishment will be reactive and error-prone, catalog data may be stale at allocation, returns will not reliably update on-hand quantities, and supplier acknowledgements will go unreconciled — leading to stockouts, overstock, expired product, and inaccurate inventory positions.
+
+---
+
+## Impact
+
+**Customer Impact:** All pharmacy customers depend on accurate inventory; poor accuracy causes stockouts, overstock, and manual reconciliation.
+
+**Patient Impact:** Patients may face delays when required stock is unavailable due to inaccurate allocation or replenishment.
+
+**Safety/Security Impact:** Lot, serial, and expiration tracking supports recall and dispensing safety; gaps introduce risk.
+
+**Financial Impact:** Not yet quantified; better replenishment and returns reduce carrying cost, waste, and lost sales.
+
+**Regulatory Impact:** Lot, serial, and expiration tracking support traceability and recall compliance obligations.
+
+---
+
+## Cost/Benefit Analysis
+
+To be completed. Include estimated work hours for allocation, commitment, replenishment, catalog and acknowledgement loading, and return-to-stock, and anticipated benefits from reduced stockouts, waste, and reconciliation effort.
+
+---

@@ -1,113 +1,78 @@
-# [ID]: CPS Integration and Status Synchronization
+# Epic: CPS Status Integration and Workflow Routing
 
 **Type:** Epic
 **Project:** Project Meridian Automated Workflow
 **Component:** CPS Integration
 **Status:** To Do
-**Reporter:** 
-**Created:** 2026-07-24
-**Last Updated:** 2026-07-24
+**Reporter:** -
+**Created:** 2026-07-28
+**Last Updated:** 2026-07-28
 **Jira URL:** -
 
 ---
 
-## Overview
+## Introduction
 
-This Epic establishes the CPS Integration Domain capability for Project Meridian: consuming workflow events published by the Rx, Order, Adjudication, Verification, Fulfillment, and Inventory domains and mapping them into CPS status updates and operational routing outcomes.
-
-This domain is intentionally an **integration mapping**, not a full business domain. It owns the mapping, routing, and status-update behavior required to keep CPS synchronized with the state of the fill workflow. It does **not** own the upstream business decisions that produced the events, nor the order, prescription, adjudication, fulfillment, verification, or inventory state itself.
+Pharmacy staff manage their daily work through CPS, which must reflect where each prescription stands as it moves through intake, order, adjudication, verification, and fulfillment. The CPS Integration domain maps upstream workflow events into CPS status updates and operational routing outcomes. It is structured as an integration mapping rather than a full business domain: it consumes events from Rx, Order, Adjudication, Verification, Fulfillment, and Inventory and keeps CPS work queues and statuses synchronized.
 
 ---
 
-## Background & Context
+## Problem Statement
 
-CPS is the operational system pharmacy users rely on for work-queue visibility and status. As the Meridian workflow progresses — validation, order grouping, pricing, adjudication, verification, dispensing, fulfillment, and inventory return — each state change must be reflected in CPS so users can manage queues and exceptions.
-
-Because CPS state is derived entirely from upstream events, this domain must have a deterministic, well-documented mapping from each domain event to its CPS outcome. Missing or incorrect mappings leave CPS out of sync with reality, causing operational confusion and mishandled exceptions. The mapping is the product.
-
----
-
-## Business Objectives
-
-- Keep CPS status synchronized with the true state of the fill workflow.
-- Provide a deterministic, auditable event-to-status mapping for every consumed domain event.
-- Route prescriptions and orders to the correct CPS work queues and operational statuses.
-- Surface adjudication and validation exceptions into CPS for pharmacy review.
-- Preserve strict boundaries — react to events without owning upstream state.
-
----
-
-## Functional Scope
-
-### Capabilities In Scope
-
-Convert upstream domain events into CPS status updates and routing outcomes according to the mapping below. The system must consume each event, apply the defined CPS outcome, and update the corresponding CPS status or work queue.
-
-### Event-to-Status Mappings
-
-| Event | CPS Outcome |
-|-------|-------------|
-| `Rx.RxValidated` | Route prescription to Data Entry or VerifyRx processing. |
-| `Rx.RxNotValidated` | Route prescription to Data Entry Pending or exception handling. |
-| `Adjudication.RxAdjudicated` | Create or update adjudication-complete status in CPS. |
-| `Adjudication.AdjudicationFailed` | Create adjudication exception status for pharmacy review. |
-| `Order.OrderSplit` | Update CPS order split status and related order API status. |
-| `Order.OrderCancelled` | Update CPS to Cancelled/ProfileRx status and notify dependent workflows. |
-| `Verification.PreVerification1Complete` | Create or update PV1 completion status. |
-| `Verification.PreVerification2Complete` | Create or update PV2 completion status. |
-| `Verification.FinalVerificationCompleted` | Create or update final verification completion status. |
-| `Verification.RxReleased` | Update CPS to Rx Sold or released status. |
-| `Fulfillment.FulfillmentComplete` | Update fulfillment completion, shipped, or ready status. |
-| `Fulfillment.ExternalDispensingSent` | Route status to Central Fulfillment. |
-| `Fulfillment.LocalDispensingSent` | Route status to local dispensing workflow. |
-| `Fulfillment.DispenseCheckedIn` | Update CPS to Rx Ready when check-in criteria are met. |
-| `Inventory.InventoryReturned` | Update CPS return-to-stock status. |
-
-### Domain Boundaries
-
-- Owns the mapping, routing, and status-update behavior that keeps CPS synchronized.
-- Does **not** own the upstream business decision that created the event.
-- Does **not** own order, prescription, adjudication, fulfillment, verification, or inventory state.
-
----
-
-## Technical Considerations
-
-- The domain subscribes to events from Rx, Order, Adjudication, Verification, Fulfillment, and Inventory.
-- Each mapping must be idempotent — replayed or duplicate events must not corrupt CPS status.
-- `Fulfillment.DispenseCheckedIn` maps to Rx Ready **only when check-in criteria are met**; the mapping must evaluate that condition.
-- Exception events (`Rx.RxNotValidated`, `Adjudication.AdjudicationFailed`) route to CPS exception handling / pending queues for pharmacy review.
-- New upstream events require a corresponding mapping entry before they can be reflected in CPS.
-- CPS is a downstream consumer only; this domain never writes back to the source domains' state.
-
----
-
-## Out of Scope
-
-- Any upstream business decision or state ownership (Rx, Order, Adjudication, Verification, Fulfillment, Inventory).
-- Creating or modifying prescriptions, orders, claims, or inventory.
-- Business rule evaluation beyond what is required to select the correct CPS outcome for an event.
+As prescriptions progress through the Meridian workflow, the state that drives operational work lives across many domains and events. Without a dedicated integration that translates those events into CPS statuses and routing outcomes, pharmacy staff lack a single, current view of where each prescription is and what needs attention. Statuses become stale or inconsistent, exceptions are not surfaced into the right work queues, and staff must reconcile across systems manually — slowing operations and increasing the risk of missed work.
 
 ---
 
 ## Acceptance Criteria
 
-| Scenario | GIVEN | WHEN | THEN |
-|---|---|---|---|
-| Validated Rx routing | The workflow is running | `Rx.RxValidated` is consumed | CPS routes the prescription to Data Entry or VerifyRx processing |
-| Not-validated Rx routing | The workflow is running | `Rx.RxNotValidated` is consumed | CPS routes the prescription to Data Entry Pending or exception handling |
-| Adjudication complete | A claim was adjudicated | `Adjudication.RxAdjudicated` is consumed | CPS adjudication-complete status is created or updated |
-| Adjudication exception | A claim failed | `Adjudication.AdjudicationFailed` is consumed | A CPS adjudication exception status is created for pharmacy review |
-| Order split | An order was split | `Order.OrderSplit` is consumed | CPS order split status and related order API status are updated |
-| Order cancelled | An order was cancelled | `Order.OrderCancelled` is consumed | CPS is updated to Cancelled/ProfileRx and dependent workflows are notified |
-| PV1 complete | PV1 finished | `Verification.PreVerification1Complete` is consumed | CPS PV1 completion status is created or updated |
-| PV2 complete | PV2 finished | `Verification.PreVerification2Complete` is consumed | CPS PV2 completion status is created or updated |
-| Final verification complete | Final verification finished | `Verification.FinalVerificationCompleted` is consumed | CPS final verification completion status is created or updated |
-| Rx released | A prescription was released | `Verification.RxReleased` is consumed | CPS is updated to Rx Sold or released status |
-| Fulfillment complete | Fulfillment finished | `Fulfillment.FulfillmentComplete` is consumed | CPS fulfillment completion, shipped, or ready status is updated |
-| External dispensing | An item was sent externally | `Fulfillment.ExternalDispensingSent` is consumed | CPS status routes to Central Fulfillment |
-| Local dispensing | An item was sent locally | `Fulfillment.LocalDispensingSent` is consumed | CPS status routes to the local dispensing workflow |
-| Rx ready on check-in | A dispensed item is checked in and check-in criteria are met | `Fulfillment.DispenseCheckedIn` is consumed | CPS is updated to Rx Ready |
-| Return to stock | Inventory was returned | `Inventory.InventoryReturned` is consumed | CPS return-to-stock status is updated |
-| Idempotent mapping | A CPS status was already updated for an event | A duplicate or replayed event is consumed | CPS status is not corrupted or duplicated |
-| No upstream state ownership | Any mapped event is consumed | CPS status is updated | The domain does not modify the originating domain's state |
+The CPS Integration domain will map upstream events to CPS outcomes so that:
+
+- `Rx.RxValidated` routes the prescription to Data Entry or VerifyRx processing, and `Rx.RxNotValidated` routes it to Data Entry Pending or exception handling
+- `Adjudication.RxAdjudicated` creates or updates an adjudication-complete status, and `Adjudication.AdjudicationFailed` creates an adjudication exception status for pharmacy review
+- `Order.OrderSplit` updates CPS order split status and related order API status, and `Order.OrderCancelled` updates CPS to Cancelled/ProfileRx status and notifies dependent workflows
+- `Verification.PreVerification1Complete`, `Verification.PreVerification2Complete`, and `Verification.FinalVerificationCompleted` create or update the corresponding completion statuses
+- `Verification.RxReleased` updates CPS to Rx Sold or released status
+- `Fulfillment.FulfillmentComplete` updates fulfillment completion, shipped, or ready status; `Fulfillment.ExternalDispensingSent` routes status to Central Fulfillment; `Fulfillment.LocalDispensingSent` routes status to the local dispensing workflow; and `Fulfillment.DispenseCheckedIn` updates CPS to Rx Ready when check-in criteria are met
+- `Inventory.InventoryReturned` updates CPS return-to-stock status
+- Owns only the mapping, routing, and status-update behavior — never the upstream business decision or the underlying order, prescription, adjudication, fulfillment, verification, or inventory state
+
+---
+
+## Success Criteria
+
+**Objective:** Keep CPS continuously synchronized with workflow state so pharmacy staff have an accurate, single view of operational status and exceptions.
+
+- Every mapped upstream event results in the correct CPS status update or routing outcome
+- Exceptions are surfaced into the appropriate CPS work queues for review
+- CPS status reflects current workflow state without manual reconciliation
+- The integration introduces no ownership of upstream business state
+
+---
+
+## Market Conditions
+
+CPS is a widely used operational surface across McKesson pharmacy customers. A reliable event-to-status integration that keeps CPS synchronized with a modern workflow is broadly applicable and reduces the operational friction of adopting the Meridian workflow.
+
+---
+
+## Risks
+
+If not addressed, CPS statuses will drift out of sync with the underlying workflow, exceptions will not reliably reach the right work queues, and staff will spend time reconciling across systems — increasing the risk of missed or duplicated work and eroding trust in CPS as the operational view.
+
+---
+
+## Impact
+
+**Customer Impact:** All customers using CPS depend on accurate status; stale or missing updates drive manual reconciliation and missed work.
+
+**Patient Impact:** Delays or errors caused by staff acting on stale status can affect when patients receive their prescriptions.
+
+**Safety/Security Impact:** Acting on inaccurate status could lead to operational errors; accurate synchronization mitigates this.
+
+**Financial Impact:** Not yet quantified; reduced manual reconciliation lowers operational cost.
+
+**Regulatory Impact:** None identified beyond accurate status recordkeeping.
+
+---
+
+

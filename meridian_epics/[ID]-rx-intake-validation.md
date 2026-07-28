@@ -78,8 +78,3 @@ If not addressed, invalid or incomplete prescriptions will continue to progress 
 
 ---
 
-## Cost/Benefit Analysis
-
-To be completed. Include estimated work hours for the intake, validation, and promise-time capability and anticipated benefits to McKesson and/or its customers, including reduced downstream defect rates and exception-handling effort.
-
----
