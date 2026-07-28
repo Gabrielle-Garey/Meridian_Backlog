@@ -75,9 +75,3 @@ If not addressed, prices will be calculated inconsistently, obsolete rules will 
 **Regulatory Impact:** Tax rules and pricing records must be maintained accurately with audit history.
 
 ---
-
-## Cost/Benefit Analysis
-
-To be completed. Include estimated work hours for pricing calculation, configuration management, loss-pricing detection, and quoting, and anticipated benefits from protected margin and reduced pricing-related rework.
-
----

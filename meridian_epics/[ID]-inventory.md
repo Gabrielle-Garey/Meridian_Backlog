@@ -75,8 +75,3 @@ If not addressed, stock will be allocated and committed inconsistently, replenis
 
 ---
 
-## Cost/Benefit Analysis
-
-To be completed. Include estimated work hours for allocation, commitment, replenishment, catalog and acknowledgement loading, and return-to-stock, and anticipated benefits from reduced stockouts, waste, and reconciliation effort.
-
----

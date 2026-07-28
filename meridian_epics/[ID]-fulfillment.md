@@ -19,7 +19,7 @@ Once a prescription has cleared pre-verification, the physical work of dispensin
 
 ## Problem Statement
 
-Fulfilling a prescription involves multiple physical and routing steps — sending items to local or external dispensing, assigning bins, printing labels, checking in dispensed items, and confirming completion — and these must stay coordinated with verification and order state. Without a domain that owns fulfillment execution, routing decisions between local and central fill are inconsistent, items are staged and checked in without a reliable status trail, labels are produced ad hoc, and there is no clear definition of when all required fulfillment work is complete. Handoffs to external fulfillment providers lose visibility once the item leaves, and inventory effects of dispensing are not consistently coordinated.
+Fulfilling a prescription involves multiple physical and routing steps: sending items to local or external dispensing, assigning bins, printing labels, checking in dispensed items, and confirming completion; these must stay coordinated with verification and order state. Without a domain that owns fulfillment execution, routing decisions between local and central fill are inconsistent, items are staged and checked in without a reliable status trail, labels are produced ad hoc, and there is no clear definition of when all required fulfillment work is complete. Handoffs to external fulfillment providers lose visibility once the item leaves, and inventory effects of dispensing are not consistently coordinated.
 
 ---
 
@@ -75,8 +75,3 @@ If not addressed, fulfillment routing and staging will remain inconsistent, item
 
 ---
 
-## Cost/Benefit Analysis
-
-To be completed. Include estimated work hours for dispensing routing, bin assignment, labeling, check-in, and completion, and anticipated benefits from reduced misfills and improved fulfillment throughput.
-
----
